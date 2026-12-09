@@ -2,9 +2,16 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 
 export const cores = {
-  azul: '#2059a4', azulEscuro: '#142f4b', barra: '#102d46', fundo: '#f3f6f9',
-  texto: '#22354a', cinza: '#67788a', borda: '#dce4ec', vermelho: '#b93240',
-  verde: '#167d55', laranja: '#a6630a',
+  azul: '#2059a4',
+  azulEscuro: '#142f4b',
+  barra: '#102d46',
+  fundo: '#f3f6f9',
+  texto: '#22354a',
+  cinza: '#67788a',
+  borda: '#dce4ec',
+  vermelho: '#b93240',
+  verde: '#167d55',
+  laranja: '#a6630a',
 };
 
 export function Cartao({ children }: { children: React.ReactNode }) {
@@ -14,35 +21,86 @@ export function Cartao({ children }: { children: React.ReactNode }) {
 export function Botao({ titulo, aoPressionar, secundario = false, desabilitado = false }: {
   titulo: string; aoPressionar?: () => void; secundario?: boolean; desabilitado?: boolean;
 }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: desabilitado }} disabled={desabilitado}
-    onPress={aoPressionar} style={({ pressed }) => [estilos.botao, secundario && estilos.botaoSecundario, desabilitado && estilos.desabilitado, pressed && estilos.pressionado]}>
-    <Text style={[estilos.textoBotao, secundario && estilos.textoSecundario]}>{titulo}</Text>
-  </Pressable>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: desabilitado }}
+      disabled={desabilitado}
+      onPress={aoPressionar}
+      style={({ pressed }) => [
+        estilos.botao,
+        secundario && estilos.botaoSecundario,
+        desabilitado && estilos.desabilitado,
+        pressed && estilos.pressionado,
+      ]}
+    >
+      <Text
+        style={[
+          estilos.textoBotao,
+          secundario && estilos.textoSecundario,
+        ]}
+      >
+        {titulo}
+      </Text>
+    </Pressable>
+  );
 }
 
 export function Campo({ rotulo, ...props }: TextInputProps & { rotulo: string }) {
-  return <View style={estilos.grupo}>
-    <Text style={estilos.rotulo}>{rotulo}</Text>
-    <TextInput accessibilityLabel={rotulo} placeholderTextColor="#8794a3" {...props} style={[estilos.campo, props.style]} />
-  </View>;
+  return (
+    <View style={estilos.grupo}>
+      <Text style={estilos.rotulo}>{rotulo}</Text>
+      <TextInput
+        accessibilityLabel={rotulo}
+        placeholderTextColor="#8794a3"
+        {...props}
+        style={[estilos.campo, props.style]}
+      />
+    </View>
+  );
 }
 
-export function Cabecalho({ titulo, descricao, acao }: { titulo: string; descricao: string; acao?: React.ReactNode }) {
-  return <View style={estilos.cabecalho}>
-    <View style={{ flex: 1, minWidth: 200 }}>
-      <Text style={estilos.titulo}>{titulo}</Text>
-      <Text style={estilos.detalhe}>{descricao}</Text>
+export function Cabecalho({
+  titulo,
+  descricao,
+  acao,
+}: {
+  titulo: string;
+  descricao: string;
+  acao?: React.ReactNode;
+}) {
+  return (
+    <View style={estilos.cabecalho}>
+      <View style={{ flex: 1, minWidth: 200 }}>
+        <Text style={estilos.titulo}>{titulo}</Text>
+        <Text style={estilos.detalhe}>{descricao}</Text>
+      </View>
+      {acao}
     </View>
-    {acao}
-  </View>;
+  );
 }
 
 export function Etiqueta({ texto }: { texto: string }) {
-  const cor = ['normal', 'ativa', 'ativo'].includes(texto.toLowerCase()) ? cores.verde
-    : ['cancelada', 'cancelado', 'inativo'].includes(texto.toLowerCase()) ? cores.vermelho : cores.laranja;
-  return <View style={[estilos.etiqueta, { backgroundColor: `${cor}18` }]}>
-    <Text style={{ color: cor, fontSize: 12, fontWeight: '700', textTransform: 'capitalize' }}>{texto}</Text>
-  </View>;
+  const cor = ['normal', 'ativa', 'ativo'].includes(texto.toLowerCase())
+    ? cores.verde
+    : ['cancelada', 'cancelado', 'inativo'].includes(texto.toLowerCase())
+      ? cores.vermelho
+      : cores.laranja;
+
+  return (
+    <View style={[estilos.etiqueta, { backgroundColor: `${cor}18` }]}>
+      <Text
+        style={{
+          color: cor,
+          fontSize: 12,
+          fontWeight: '700',
+          textTransform: 'capitalize',
+        }}
+      >
+        {texto}
+      </Text>
+    </View>
+  );
 }
 
 export const estilos = StyleSheet.create({
