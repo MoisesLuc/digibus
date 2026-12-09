@@ -7,7 +7,9 @@ export default function Layout() {
   return (
     <ProvedorDigiBus>
       <StatusBar style="light" />
-      <Painel><Stack screenOptions={{ headerShown: false }} /></Painel>
+      <Painel>
+        <Stack screenOptions={{ headerShown: false }} />
+      </Painel>
     </ProvedorDigiBus>
   );
 }
