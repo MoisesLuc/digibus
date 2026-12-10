@@ -1,6 +1,6 @@
 import { router, useGlobalSearchParams, usePathname } from 'expo-router';
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cores } from './componentes';
 import { useDigiBus } from './contexto';
@@ -13,9 +13,32 @@ export function Painel({ children }: { children: React.ReactNode }) {
   const pequeno = width < 800;
   const caminho = usePathname();
   const { tipo } = useGlobalSearchParams<{ tipo?: string }>();
-  const { usuario, usuarios, entrar } = useDigiBus();
+  const { usuario, usuarios, entrar, carregando, erroBanco } = useDigiBus();
   const [menuAberto, setMenuAberto] = useState(false);
   const [perfisAbertos, setPerfisAbertos] = useState(false);
+
+  if (carregando) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator />
+        <Text style={{ marginTop: 12, color: cores.texto }}>
+          Carregando dados...
+        </Text>
+      </View>
+    );
+  }
+
+  if (erroBanco) {
+    return (
+      <View style={{ flex: 1, padding: 24, justifyContent: 'center' }}>
+        <Text style={{ color: cores.vermelho, fontWeight: '700' }}>
+          Não foi possível abrir o banco SQLite.
+        </Text>
+        <Text style={{ color: cores.texto, marginTop: 8 }}>{erroBanco}</Text>
+      </View>
+    );
+  }
+
   if (!usuario) return <>{children}</>;
 
   const itens = [
@@ -49,7 +72,7 @@ export function Painel({ children }: { children: React.ReactNode }) {
       <Text style={[layout.iconeMenu, item.ativo && layout.itemTextoAtivo]}>{item.icone}</Text>
       <Text style={[layout.itemTexto, item.ativo && layout.itemTextoAtivo]}>{item.titulo}</Text>
     </Pressable>)}
-    <View style={layout.menuRodape}><Text style={layout.menuRodapeTexto}>DigiBus · Protótipo</Text><Text style={layout.menuRodapeTexto}>Dados de demonstração</Text></View>
+    <View style={layout.menuRodape}><Text style={layout.menuRodapeTexto}>DigiBus · SQLite local</Text></View>
   </View>;
 
   return <SafeAreaView style={layout.area} edges={['top', 'left', 'right', 'bottom']}>
@@ -59,7 +82,7 @@ export function Painel({ children }: { children: React.ReactNode }) {
         <View style={layout.topo}>
           <View style={layout.topoEsquerda}>
             {pequeno && <Pressable accessibilityRole="button" accessibilityLabel={menuAberto ? 'Fechar menu' : 'Abrir menu'} onPress={() => { setMenuAberto(!menuAberto); setPerfisAbertos(false); }} style={layout.iconeBotao}><Text style={layout.menuHamburguer}>☰</Text></Pressable>}
-            <View><Text style={layout.topoTitulo}>Painel DigiBus</Text><Text style={layout.topoDetalhe}>Sistema de gestão de viagens</Text></View>
+            <View><Text style={layout.topoTitulo}>Painel DigiBus</Text></View>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Trocar perfil" accessibilityState={{ expanded: perfisAbertos }}
             onPress={() => { setPerfisAbertos(!perfisAbertos); setMenuAberto(false); }} style={layout.perfilBotao}>
@@ -69,7 +92,6 @@ export function Painel({ children }: { children: React.ReactNode }) {
         </View>
         {perfisAbertos && <View style={layout.perfis}>
           <Text style={layout.perfisTitulo}>Alternar perfil</Text>
-          <Text style={layout.perfisDetalhe}>Acesso demonstrativo, sem autenticação.</Text>
           {usuarios.map(item => <Pressable key={item.id} accessibilityRole="button" onPress={() => {
             entrar(item); setPerfisAbertos(false); router.replace('/inicio');
           }} style={layout.perfilOpcao}>
@@ -116,6 +138,5 @@ const layout = StyleSheet.create({
   perfilNome: { fontSize: 13, color: cores.texto, fontWeight: '700' },
   perfis: { position: 'absolute', right: 12, top: 62, zIndex: 10, width: 250, backgroundColor: '#fff', borderWidth: 1, borderColor: cores.borda, borderRadius: 8, padding: 12, elevation: 8, shadowColor: '#152c41', shadowOpacity: 0.15, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
   perfisTitulo: { color: cores.azulEscuro, fontSize: 15, fontWeight: '700' },
-  perfisDetalhe: { color: cores.cinza, fontSize: 12, marginTop: 5, marginBottom: 8 },
   perfilOpcao: { paddingVertical: 10, borderTopWidth: 1, borderTopColor: cores.borda },
 });

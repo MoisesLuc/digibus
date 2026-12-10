@@ -1,14 +1,21 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { Botao, Cabecalho, Campo, Cartao, estilos, Etiqueta } from '../componentes';
+import { Botao, Cabecalho, Campo, Cartao, estilos, Etiqueta, showAlert } from '../componentes';
 import { useDigiBus } from '../contexto';
-import { onibus, rotas } from '../dados';
-import { formatarData, lugaresLivres } from '../modelos';
+import { formatarData, formatarHorario, formatarHorarioDigitado, lugaresLivres } from '../modelos';
 
 export default function DetalhesViagem() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { usuario, viagens, passagens } = useDigiBus();
+  const {
+    usuario,
+    viagens,
+    passagens,
+    onibus,
+    rotas,
+    comprar,
+    atualizarViagem,
+  } = useDigiBus();
   const [nome, setNome] = useState(
     usuario?.perfil === 'cliente' ? usuario.nome : '',
   );
@@ -17,6 +24,8 @@ export default function DetalhesViagem() {
   );
   const [motivo, setMotivo] = useState('');
   const [horario, setHorario] = useState('');
+  const [atualizando, setAtualizando] = useState(false);
+  const atualizacaoEmAndamento = useRef(false);
 
   if (!usuario) return null;
 
@@ -38,7 +47,58 @@ export default function DetalhesViagem() {
     );
   }
 
+  const viagemId = viagem.id;
   const livres = lugaresLivres(viagem, veiculo, passagens);
+
+  async function registrarPassagem() {
+    try {
+      const resultado = await comprar(viagemId, nome, telefone);
+      if (resultado) {
+        showAlert('Não foi possível registrar a passagem', resultado);
+        return;
+      }
+      router.push('/passagens');
+    } catch (error) {
+      showAlert(
+        'Não foi possível registrar a passagem',
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+  }
+
+  async function registrarOcorrencia(status: 'atrasada' | 'cancelada') {
+    if (atualizacaoEmAndamento.current) return;
+    atualizacaoEmAndamento.current = true;
+    setAtualizando(true);
+
+    try {
+      const resultado = await atualizarViagem(
+        viagemId,
+        status,
+        motivo,
+        horario,
+      );
+      if (resultado) {
+        showAlert('Não foi possível atualizar a viagem', resultado);
+        return;
+      }
+      showAlert(
+        status === 'cancelada' ? 'Viagem cancelada' : 'Viagem atualizada',
+        status === 'cancelada'
+          ? 'A viagem foi cancelada com sucesso.'
+          : 'O atraso foi registrado com sucesso.',
+      );
+    } catch (error) {
+      showAlert(
+        'Não foi possível atualizar a viagem',
+        error instanceof Error ? error.message : String(error),
+      );
+    } finally {
+      atualizacaoEmAndamento.current = false;
+      setAtualizando(false);
+    }
+  }
+
   return (
     <ScrollView
       style={estilos.pagina}
@@ -71,8 +131,9 @@ export default function DetalhesViagem() {
           <View style={estilos.colunaLista}>
             <Text style={estilos.detalhe}>Data e horários</Text>
             <Text style={estilos.texto}>
-              {formatarData(viagem.data)} · {viagem.horarioPartida} –{' '}
-              {viagem.horarioChegadaPrevisto}
+              {formatarData(viagem.data)} ·{' '}
+              {formatarHorario(viagem.horarioPartida)} –{' '}
+              {formatarHorario(viagem.horarioChegadaPrevisto)}
             </Text>
           </View>
           <View style={estilos.colunaLista}>
@@ -103,8 +164,7 @@ export default function DetalhesViagem() {
               : 'Solicitar passagem'}
           </Text>
           <Text style={estilos.detalhe}>
-            Preencha os dados do passageiro. O registro estará disponível em
-            uma próxima versão.
+            Preencha os dados do passageiro para registrar a passagem.
           </Text>
           <View style={estilos.linha}>
             <Campo
@@ -113,14 +173,17 @@ export default function DetalhesViagem() {
               onChangeText={setNome}
             />
             <Campo
-              rotulo="Telefone do passageiro"
+              rotulo="Telefone do passageiro (opcional)"
               value={telefone}
               onChangeText={setTelefone}
               keyboardType="phone-pad"
             />
           </View>
           <View style={estilos.linha}>
-            <Botao titulo="Registrar passagem" desabilitado />
+            <Botao
+              titulo="Registrar passagem"
+              aoPressionar={() => void registrarPassagem()}
+            />
           </View>
         </Cartao>
       )}
@@ -128,7 +191,7 @@ export default function DetalhesViagem() {
         <Cartao>
           <Text style={estilos.subtitulo}>Registrar ocorrência</Text>
           <Text style={estilos.detalhe}>
-            Campos previstos para atraso ou cancelamento da viagem.
+            Informe o motivo e, em caso de atraso, o novo horário de chegada.
           </Text>
           <View style={estilos.linha}>
             <Campo
@@ -140,16 +203,24 @@ export default function DetalhesViagem() {
             <Campo
               rotulo="Nova chegada prevista"
               value={horario}
-              onChangeText={setHorario}
+              onChangeText={valor =>
+                setHorario(formatarHorarioDigitado(valor))
+              }
               placeholder="HH:MM"
+              keyboardType="number-pad"
             />
           </View>
           <View style={estilos.linha}>
-            <Botao titulo="Registrar atraso" desabilitado />
+            <Botao
+              titulo="Registrar atraso"
+              aoPressionar={() => void registrarOcorrencia('atrasada')}
+              desabilitado={atualizando}
+            />
             <Botao
               titulo="Cancelar viagem"
               secundario
-              desabilitado
+              aoPressionar={() => void registrarOcorrencia('cancelada')}
+              desabilitado={atualizando || viagem.status === 'cancelada'}
             />
           </View>
         </Cartao>

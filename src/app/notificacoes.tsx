@@ -1,11 +1,11 @@
 import { Redirect } from 'expo-router';
 import { FlatList, Text } from 'react-native';
-import { Cabecalho, Cartao, estilos } from '../componentes';
+import { Botao, Cabecalho, Cartao, estilos, showAlert } from '../componentes';
 import { useDigiBus } from '../contexto';
 import { formatarData } from '../modelos';
 
 export default function Notificacoes() {
-  const { usuario, notificacoes } = useDigiBus();
+  const { usuario, notificacoes, marcarLida } = useDigiBus();
 
   if (!usuario || usuario.perfil !== 'cliente') return <Redirect href="/inicio" />;
 
@@ -41,6 +41,20 @@ export default function Notificacoes() {
             {formatarData(item.dataEnvio)}
           </Text>
           <Text style={estilos.texto}>{item.mensagem}</Text>
+          {!item.lida && (
+            <Botao
+              titulo="Marcar como lida"
+              secundario
+              aoPressionar={() =>
+                marcarLida(item.id).catch(error =>
+                  showAlert(
+                    'Não foi possível atualizar a notificação',
+                    error instanceof Error ? error.message : String(error),
+                  ),
+                )
+              }
+            />
+          )}
         </Cartao>
       )}
     />

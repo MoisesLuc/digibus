@@ -2,8 +2,7 @@ import { router } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 import { Botao, Cabecalho, Cartao, cores, estilos, Etiqueta } from '../componentes';
 import { useDigiBus } from '../contexto';
-import { onibus, rotas } from '../dados';
-import { formatarData, lugaresLivres } from '../modelos';
+import { formatarData, formatarHorario, lugaresLivres } from '../modelos';
 
 type IndicadorProps = {
   titulo: string;
@@ -42,7 +41,8 @@ function Indicador({ titulo, valor, detalhe, cor }: IndicadorProps) {
 }
 
 export default function Inicio() {
-  const { usuario, viagens, passagens, usuarios } = useDigiBus();
+  const { usuario, viagens, passagens, funcionarios, onibus, rotas } =
+    useDigiBus();
   if (!usuario) return null;
 
   const cliente = usuario.perfil === 'cliente';
@@ -99,7 +99,7 @@ export default function Inicio() {
             <Indicador
               titulo="Passagens ativas"
               valor={passagens.filter(item => item.status === 'ativa').length}
-              detalhe="Registros simulados"
+              detalhe="Registros cadastrados"
               cor={cores.verde}
             />
             <Indicador
@@ -111,10 +111,8 @@ export default function Inicio() {
             {usuario.perfil === 'administrador' && (
               <Indicador
                 titulo="Funcionários"
-                valor={
-                  usuarios.filter(item => item.perfil !== 'cliente').length
-                }
-                detalhe="Cadastros simulados"
+                valor={funcionarios.length}
+                detalhe="Funcionários cadastrados"
                 cor="#627397"
               />
             )}
@@ -122,7 +120,7 @@ export default function Inicio() {
               <Indicador
                 titulo="Ônibus na frota"
                 valor={onibus.length}
-                detalhe="Cadastros simulados"
+                detalhe="Veículos cadastrados"
                 cor="#627397"
               />
             )}
@@ -174,7 +172,8 @@ export default function Inicio() {
                 </View>
                 <View style={estilos.colunaLista}>
                   <Text style={estilos.texto}>
-                    {formatarData(viagem.data)} · {viagem.horarioPartida}
+                    {formatarData(viagem.data)} ·{' '}
+                    {formatarHorario(viagem.horarioPartida)}
                   </Text>
                 </View>
                 <Etiqueta texto={viagem.status} />
@@ -224,7 +223,8 @@ export default function Inicio() {
               </View>
               <View style={estilos.colunaLista}>
                 <Text style={estilos.texto}>
-                  {formatarData(viagem.data)} · {viagem.horarioPartida}
+                  {formatarData(viagem.data)} ·{' '}
+                  {formatarHorario(viagem.horarioPartida)}
                 </Text>
                 <Text style={estilos.detalhe}>
                   {lugaresLivres(viagem, veiculo, passagens)} lugares livres

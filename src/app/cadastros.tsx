@@ -1,9 +1,8 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
-import { Botao, Cabecalho, Campo, Cartao, estilos, Etiqueta } from '../componentes';
+import { Botao, Cabecalho, Campo, Cartao, estilos, Etiqueta, confirmAction, showAlert } from '../componentes';
 import { useDigiBus } from '../contexto';
-import { onibus, rotas } from '../dados';
 
 type TipoCadastro = 'funcionarios' | 'onibus' | 'rotas';
 type ItemCadastro = {
@@ -28,7 +27,15 @@ const nomesCadastro: Record<TipoCadastro, string> = {
 
 export default function Cadastros() {
   const { tipo } = useLocalSearchParams<{ tipo: string }>();
-  const { usuario, usuarios } = useDigiBus();
+  const {
+    usuario,
+    funcionarios,
+    onibus,
+    rotas,
+    desativarFuncionario,
+    excluirOnibus,
+    excluirRota,
+  } = useDigiBus();
   const [buscas, setBuscas] = useState<Record<TipoCadastro, string>>({
     funcionarios: '',
     onibus: '',
@@ -50,9 +57,7 @@ export default function Cadastros() {
   let itens: ItemCadastro[];
 
   if (tipoCadastro === 'funcionarios') {
-    itens = usuarios
-      .filter(item => item.perfil !== 'cliente')
-      .map(item => ({
+    itens = funcionarios.map(item => ({
         id: item.id,
         titulo: item.nome,
         detalhe: item.email,
@@ -82,6 +87,38 @@ export default function Cadastros() {
       .toLocaleLowerCase()
       .includes(busca.trim().toLocaleLowerCase()),
   );
+
+  function confirmarAcao(item: ItemCadastro) {
+    const nomeAcao =
+      tipoCadastro === 'funcionarios'
+        ? item.status === 'ativo'
+          ? 'Desativar'
+          : 'Ativar'
+        : 'Excluir';
+    const acao = async () => {
+      try {
+        if (tipoCadastro === 'funcionarios') {
+          await desativarFuncionario(Number(item.id), item.status === 'ativo');
+        } else if (tipoCadastro === 'onibus') {
+          await excluirOnibus(Number(item.id));
+        } else {
+          await excluirRota(Number(item.id));
+        }
+      } catch (error) {
+        showAlert(
+          `Não foi possível ${nomeAcao.toLowerCase()}`,
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+    };
+
+    confirmAction(
+      `${nomeAcao} ${nome}`,
+      `Confirma ${nomeAcao.toLowerCase()} "${item.titulo}"?`,
+      nomeAcao,
+      acao,
+    );
+  }
 
   return (
     <FlatList
@@ -159,9 +196,15 @@ export default function Cadastros() {
               }
             />
             <Botao
-              titulo={tipo === 'funcionarios' ? 'Desativar' : 'Excluir'}
+              titulo={
+                tipoCadastro === 'funcionarios'
+                  ? item.status === 'ativo'
+                    ? 'Desativar'
+                    : 'Ativar'
+                  : 'Excluir'
+              }
               secundario
-              desabilitado
+              aoPressionar={() => confirmarAcao(item)}
             />
           </View>
         </View>

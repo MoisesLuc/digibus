@@ -69,6 +69,38 @@ export function proximaPoltrona(viagem: Viagem, onibus: Onibus, passagens: Passa
 }
 
 export function formatarData(data: string) {
-  const partes = data.split('-');
-  return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : data;
+  const partes = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(data);
+  if (partes) return data;
+
+  const numeros = data.replace(/\D/g, '');
+  return numeros.length === 8
+    ? `${numeros.slice(6, 8)}/${numeros.slice(4, 6)}/${numeros.slice(0, 4)}`
+    : data;
+}
+
+export function formatarHorario(horario: string) {
+  const numeros = horario.replace(/\D/g, '');
+  return numeros.length === 4
+    ? `${numeros.slice(0, 2)}:${numeros.slice(2)}`
+    : horario;
+}
+
+export function formatarDataDigitada(data: string) {
+  const numeros = data.replace(/\D/g, '').slice(0, 8);
+  if (numeros.length <= 2) return numeros;
+  if (numeros.length <= 4) {
+    return `${numeros.slice(0, 2)}/${numeros.slice(2)}`;
+  }
+  return `${numeros.slice(0, 2)}/${numeros.slice(2, 4)}/${numeros.slice(4)}`;
+}
+
+export function formatarHorarioDigitado(horario: string) {
+  const numeros = horario.replace(/\D/g, '').slice(0, 4);
+  return numeros.length <= 2
+    ? numeros
+    : `${numeros.slice(0, 2)}:${numeros.slice(2)}`;
+}
+
+export function normalizarHorario(horario: string) {
+  return horario.replace(/\D/g, '');
 }

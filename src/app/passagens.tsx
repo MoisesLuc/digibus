@@ -1,12 +1,11 @@
 import { Redirect } from 'expo-router';
 import { SectionList, Text, View } from 'react-native';
-import { Botao, Cabecalho, Cartao, estilos, Etiqueta } from '../componentes';
+import { Botao, Cabecalho, Cartao, estilos, Etiqueta, confirmAction, showAlert } from '../componentes';
 import { useDigiBus } from '../contexto';
-import { rotas } from '../dados';
-import { formatarData } from '../modelos';
+import { formatarData, formatarHorario } from '../modelos';
 
 export default function Passagens() {
-  const { usuario, viagens, passagens } = useDigiBus();
+  const { usuario, viagens, passagens, rotas, cancelarPassagem } = useDigiBus();
 
   if (!usuario || usuario.perfil === 'administrador') return <Redirect href="/inicio" />;
 
@@ -67,7 +66,7 @@ export default function Passagens() {
               </Text>
               <Text style={estilos.detalhe}>
                 {viagem
-                  ? `${formatarData(viagem.data)} · ${viagem.horarioPartida}`
+                  ? `${formatarData(viagem.data)} · ${formatarHorario(viagem.horarioPartida)}`
                   : ''}
               </Text>
             </View>
@@ -82,7 +81,22 @@ export default function Passagens() {
               <Botao
                 titulo="Cancelar passagem"
                 secundario
-                desabilitado
+                aoPressionar={() =>
+                  confirmAction(
+                    'Cancelar passagem',
+                    'Deseja cancelar esta passagem?',
+                    'Cancelar passagem',
+                    () =>
+                      cancelarPassagem(item.id).catch(error =>
+                        showAlert(
+                          'Não foi possível cancelar a passagem',
+                          error instanceof Error
+                            ? error.message
+                            : String(error),
+                        ),
+                      ),
+                  )
+                }
               />
             )}
           </View>

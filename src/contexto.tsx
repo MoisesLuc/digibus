@@ -1,30 +1,129 @@
-import React, { createContext, useContext, useState } from 'react';
-import { notificacoesIniciais, onibus, passagensIniciais, rotas, usuariosIniciais, viagensIniciais } from './dados';
-import { Notificacao, Passagem, StatusViagem, Usuario, Viagem, proximaPoltrona } from './modelos';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { cancelPassagem, createPassagem, getPassagens } from './database/passagens';
+import { createNotificacao, getNotificacoes, markNotificacaoLida } from './database/notificacoes';
+import { getFuncionarios, saveFuncionario as saveFuncionarioQuery, setFuncionarioAtivo, type FuncionarioDados } from './database/funcionarios';
+import { deleteOnibus, getOnibus, saveOnibus as saveOnibusQuery, type OnibusDados } from './database/frota';
+import { deleteRota, getRotas, saveRota as saveRotaQuery, type RotaDados } from './database/rotas';
+import { deleteViagem, getViagens, saveViagem as saveViagemQuery, type ViagemDados } from './database/viagens';
+import { initializeDatabase } from './database/banco';
+import { usuariosIniciais } from './dados';
+import { Notificacao, Onibus, Passagem, Rota, StatusViagem, Usuario, Viagem, normalizarHorario, proximaPoltrona } from './modelos';
 
 interface ContextoDigiBus {
   usuario: Usuario | null;
   usuarios: Usuario[];
+  funcionarios: Usuario[];
+  onibus: Onibus[];
+  rotas: Rota[];
   viagens: Viagem[];
   passagens: Passagem[];
   notificacoes: Notificacao[];
+  carregando: boolean;
+  erroBanco: string | null;
   entrar: (usuario: Usuario) => void;
   sair: () => void;
-  comprar: (viagemId: number, nome: string, telefone: string) => string | null;
-  cancelarPassagem: (id: number) => void;
-  atualizarViagem: (id: number, status: StatusViagem, motivo: string, horario: string) => string | null;
-  marcarLida: (id: number) => void;
+  salvarFuncionario: (dados: FuncionarioDados, id?: number) => Promise<void>;
+  desativarFuncionario: (id: number, ativo: boolean) => Promise<void>;
+  salvarOnibus: (dados: OnibusDados, id?: number) => Promise<void>;
+  excluirOnibus: (id: number) => Promise<void>;
+  salvarRota: (dados: RotaDados, id?: number) => Promise<void>;
+  excluirRota: (id: number) => Promise<void>;
+  salvarViagem: (dados: ViagemDados, id?: number) => Promise<void>;
+  excluirViagem: (id: number) => Promise<void>;
+  comprar: (viagemId: number, nome: string, telefone: string) => Promise<string | null>;
+  cancelarPassagem: (id: number) => Promise<void>;
+  atualizarViagem: (
+    id: number,
+    status: StatusViagem,
+    motivo: string,
+    horario: string,
+  ) => Promise<string | null>;
+  marcarLida: (id: number) => Promise<void>;
 }
 
 const Contexto = createContext<ContextoDigiBus | null>(null);
 
 export function ProvedorDigiBus({ children }: { children: React.ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(usuariosIniciais[0]);
-  const [viagens, setViagens] = useState(viagensIniciais);
-  const [passagens, setPassagens] = useState(passagensIniciais);
-  const [notificacoes, setNotificacoes] = useState(notificacoesIniciais);
+  const [funcionarios, setFuncionarios] = useState<Usuario[]>([]);
+  const [onibus, setOnibus] = useState<Onibus[]>([]);
+  const [rotas, setRotas] = useState<Rota[]>([]);
+  const [viagens, setViagens] = useState<Viagem[]>([]);
+  const [passagens, setPassagens] = useState<Passagem[]>([]);
+  const [notificacoes, setNotificacoes] = useState<Notificacao[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erroBanco, setErroBanco] = useState<string | null>(null);
 
-  function comprar(viagemId: number, nome: string, telefone: string) {
+  const carregarDados = useCallback(async () => {
+    const [employeeRows, busRows, routeRows, tripRows, passageRows, noticeRows] =
+      await Promise.all([
+        getFuncionarios(),
+        getOnibus(),
+        getRotas(),
+        getViagens(),
+        getPassagens(),
+        getNotificacoes(),
+      ]);
+
+    setFuncionarios(employeeRows);
+    setOnibus(busRows);
+    setRotas(routeRows);
+    setViagens(tripRows);
+    setPassagens(passageRows);
+    setNotificacoes(noticeRows);
+  }, []);
+
+  useEffect(() => {
+    initializeDatabase()
+      .then(carregarDados)
+      .catch(error => {
+        console.error('Não foi possível carregar o banco SQLite.', error);
+        setErroBanco(error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => setCarregando(false));
+  }, [carregarDados]);
+
+  async function salvarFuncionario(dados: FuncionarioDados, id?: number) {
+    await saveFuncionarioQuery(dados, id);
+    await carregarDados();
+  }
+
+  async function desativarFuncionario(id: number, ativo: boolean) {
+    await setFuncionarioAtivo(id, !ativo);
+    await carregarDados();
+  }
+
+  async function salvarOnibus(dados: OnibusDados, id?: number) {
+    await saveOnibusQuery(dados, id);
+    await carregarDados();
+  }
+
+  async function excluirOnibus(id: number) {
+    await deleteOnibus(id);
+    await carregarDados();
+  }
+
+  async function salvarRota(dados: RotaDados, id?: number) {
+    await saveRotaQuery(dados, id);
+    await carregarDados();
+  }
+
+  async function excluirRota(id: number) {
+    await deleteRota(id);
+    await carregarDados();
+  }
+
+  async function salvarViagem(dados: ViagemDados, id?: number) {
+    await saveViagemQuery(dados, id);
+    await carregarDados();
+  }
+
+  async function excluirViagem(id: number) {
+    await deleteViagem(id);
+    await carregarDados();
+  }
+
+  async function comprar(viagemId: number, nome: string, telefone: string) {
     if (
       !usuario ||
       (usuario.perfil !== 'cliente' && usuario.perfil !== 'atendente')
@@ -34,128 +133,111 @@ export function ProvedorDigiBus({ children }: { children: React.ReactNode }) {
 
     const viagem = viagens.find(item => item.id === viagemId);
     const veiculo = onibus.find(item => item.id === viagem?.onibusId);
-    if (!viagem || !veiculo) {
-      return 'Viagem não encontrada.';
-    }
-    if (viagem.status === 'cancelada') {
-      return 'Esta viagem foi cancelada.';
-    }
-    if (!nome.trim() || !telefone.trim()) {
-      return 'Informe o nome e o telefone do passageiro.';
+    if (!viagem || !veiculo) return 'Viagem não encontrada.';
+    if (viagem.status === 'cancelada') return 'Esta viagem foi cancelada.';
+    if (!nome.trim()) {
+      return 'Informe o nome do passageiro.';
     }
 
     const poltrona = proximaPoltrona(viagem, veiculo, passagens);
-    if (!poltrona) {
-      return 'Não há lugares disponíveis.';
-    }
+    if (!poltrona) return 'Não há lugares disponíveis.';
 
-    const passagem = new Passagem(
-      Math.max(0, ...passagens.map(item => item.id)) + 1,
+    await createPassagem({
       viagemId,
-      nome.trim(),
-      telefone.trim(),
+      nomePassageiro: nome.trim(),
+      telefonePassageiro: telefone.trim(),
       poltrona,
-      'ativa',
-      new Date().toISOString().slice(0, 10),
-      usuario.perfil === 'cliente' ? usuario.id : undefined,
-      usuario.perfil === 'atendente' ? usuario.id : undefined
-    );
-    setPassagens(anteriores => [...anteriores, passagem]);
+      status: 'ativa',
+      dataCompra: new Date().toISOString().slice(0, 10),
+      clienteId: usuario.perfil === 'cliente' ? usuario.id : undefined,
+      atendenteId: usuario.perfil === 'atendente' ? usuario.id : undefined,
+    });
+    await carregarDados();
     return null;
   }
 
-  function cancelarPassagem(id: number) {
-    setPassagens(anteriores =>
-      anteriores.map(passagem =>
-        passagem.id === id &&
-        usuario &&
-        (usuario.perfil === 'atendente' ||
-          passagem.clienteId === usuario.id)
-          ? { ...passagem, status: 'cancelada' }
-          : passagem,
-      ),
-    );
+  async function cancelarPassagem(id: number) {
+    const passagem = passagens.find(item => item.id === id);
+    if (
+      !passagem ||
+      !usuario ||
+      (usuario.perfil !== 'atendente' && passagem.clienteId !== usuario.id)
+    ) {
+      return;
+    }
+
+    await cancelPassagem(id);
+    await carregarDados();
   }
 
-  function atualizarViagem(
+  async function atualizarViagem(
     id: number,
     status: StatusViagem,
     motivo: string,
     horario: string,
   ) {
-    if (usuario?.perfil !== 'atendente') {
-      return 'Perfil não autorizado.';
-    }
+    if (usuario?.perfil !== 'atendente') return 'Perfil não autorizado.';
 
     const viagem = viagens.find(item => item.id === id);
-    if (!viagem) {
-      return 'Viagem não encontrada.';
+    if (!viagem) return 'Viagem não encontrada.';
+    if (status === 'cancelada' && viagem.status === 'cancelada') {
+      return 'Esta viagem já foi cancelada.';
     }
-    if (status === 'normal') {
-      return 'Selecione atraso ou cancelamento.';
-    }
-    if (!motivo.trim()) {
-      return 'Informe o motivo.';
-    }
-    if (
-      status === 'atrasada' &&
-      !/^([01]\d|2[0-3]):[0-5]\d$/.test(horario)
-    ) {
+    if (status === 'normal') return 'Selecione atraso ou cancelamento.';
+    if (!motivo.trim()) return 'Informe o motivo.';
+    if (status === 'atrasada' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(horario)) {
       return 'Informe o novo horário de chegada no formato HH:MM.';
     }
 
-    setViagens(anteriores =>
-      anteriores.map(item =>
-        item.id === id
-          ? {
-              ...item,
-              status,
-              motivo: motivo.trim(),
-              horarioChegadaPrevisto:
-                status === 'atrasada'
-                  ? horario
-                  : item.horarioChegadaPrevisto,
-            }
-          : item,
-      ),
+    await saveViagemQuery(
+      {
+        ...viagem,
+        status,
+        motivo: motivo.trim(),
+        horarioChegadaPrevisto:
+          status === 'atrasada'
+            ? normalizarHorario(horario)
+            : viagem.horarioChegadaPrevisto,
+      },
+      id,
     );
 
     const rota = rotas.find(item => item.id === viagem.rotaId);
-    const clientes = [
+    const clientIds = [
       ...new Set(
         passagens
           .filter(
-            passagem =>
-              passagem.viagemId === id &&
-              passagem.status === 'ativa' &&
-              passagem.clienteId !== undefined,
+            passage =>
+              passage.viagemId === id &&
+              passage.status === 'ativa' &&
+              passage.clienteId !== undefined,
           )
-          .map(passagem => passagem.clienteId!),
+          .map(passage => passage.clienteId!),
       ),
     ];
 
-    setNotificacoes(anteriores => {
-      const proximoId = Math.max(0, ...anteriores.map(item => item.id)) + 1;
-      return [
-        ...anteriores,
-        ...clientes.map(
-          (clienteId, indice) =>
-            new Notificacao(
-              proximoId + indice,
-              clienteId,
-              id,
-              `Viagem ${rota?.cidadeOrigem} → ${rota?.cidadeDestino} ${status}. ${motivo.trim()}${
-                status === 'atrasada'
-                  ? ` Nova chegada prevista: ${horario}.`
-                  : ''
-              }`,
-              new Date().toISOString().slice(0, 10),
-              false,
-            ),
-        ),
-      ];
-    });
+    await Promise.all(
+      clientIds.map(clienteId =>
+        createNotificacao({
+          clienteId,
+          viagemId: id,
+          mensagem: `Viagem ${rota?.cidadeOrigem} → ${rota?.cidadeDestino} ${status}. ${motivo.trim()}${
+            status === 'atrasada'
+              ? ` Nova chegada prevista: ${horario}.`
+              : ''
+          }`,
+          dataEnvio: new Date().toISOString().slice(0, 10),
+          lida: false,
+        }),
+      ),
+    );
+    await carregarDados();
     return null;
+  }
+
+  async function marcarLida(id: number) {
+    await markNotificacaoLida(id);
+    await carregarDados();
   }
 
   return (
@@ -163,20 +245,28 @@ export function ProvedorDigiBus({ children }: { children: React.ReactNode }) {
       value={{
         usuario,
         usuarios: usuariosIniciais,
+        funcionarios,
+        onibus,
+        rotas,
         viagens,
         passagens,
         notificacoes,
+        carregando,
+        erroBanco,
         entrar: setUsuario,
         sair: () => setUsuario(null),
+        salvarFuncionario,
+        desativarFuncionario,
+        salvarOnibus,
+        excluirOnibus,
+        salvarRota,
+        excluirRota,
+        salvarViagem,
+        excluirViagem,
         comprar,
         cancelarPassagem,
         atualizarViagem,
-        marcarLida: id =>
-          setNotificacoes(anteriores =>
-            anteriores.map(item =>
-              item.id === id ? { ...item, lida: true } : item,
-            ),
-          ),
+        marcarLida,
       }}
     >
       {children}

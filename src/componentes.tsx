@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
+import type { ViewStyle } from 'react-native';
 
 export const cores = {
   azul: '#2059a4',
@@ -14,8 +15,42 @@ export const cores = {
   laranja: '#a6630a',
 };
 
-export function Cartao({ children }: { children: React.ReactNode }) {
-  return <View style={estilos.cartao}>{children}</View>;
+export function showAlert(title: string, message: string) {
+  if (Platform.OS === 'web') {
+    globalThis.alert(`${title}\n\n${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+}
+
+export function confirmAction(
+  title: string,
+  message: string,
+  confirmTitle: string,
+  onConfirm: () => void | Promise<void>,
+) {
+  if (Platform.OS === 'web') {
+    if (globalThis.confirm(`${title}\n\n${message}`)) {
+      void onConfirm();
+    }
+    return;
+  }
+
+  Alert.alert(title, message, [
+    { text: 'Cancelar', style: 'cancel' },
+    {
+      text: confirmTitle,
+      style: 'destructive',
+      onPress: () => void onConfirm(),
+    },
+  ]);
+}
+
+export function Cartao({ children, style }: {
+  children: React.ReactNode;
+  style?: ViewStyle;
+}) {
+  return <View style={[estilos.cartao, style]}>{children}</View>;
 }
 
 export function Botao({ titulo, aoPressionar, secundario = false, desabilitado = false }: {

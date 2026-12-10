@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
-import { Botao, Cabecalho, Campo, Cartao, cores, estilos, Etiqueta } from '../componentes';
+import { Botao, Cabecalho, Campo, Cartao, cores, estilos, Etiqueta, confirmAction, showAlert } from '../componentes';
 import { useDigiBus } from '../contexto';
-import { onibus, rotas } from '../dados';
-import { formatarData, lugaresLivres } from '../modelos';
+import { formatarData, formatarHorario, lugaresLivres } from '../modelos';
 
 export default function Viagens() {
-  const { usuario, viagens, passagens } = useDigiBus();
+  const { usuario, viagens, passagens, rotas, onibus, excluirViagem } =
+    useDigiBus();
   const [origem, setOrigem] = useState('');
   const [destino, setDestino] = useState('');
   const [data, setData] = useState('');
@@ -27,6 +27,21 @@ export default function Viagens() {
       formatarData(viagem.data).includes(data.trim())
     );
   });
+
+  function confirmarExclusao(id: number) {
+    confirmAction(
+      'Excluir viagem',
+      'Deseja excluir esta viagem e suas passagens?',
+      'Excluir',
+      () =>
+        excluirViagem(id).catch(error =>
+          showAlert(
+            'Não foi possível excluir a viagem',
+            error instanceof Error ? error.message : String(error),
+          ),
+        ),
+    );
+  }
 
   return (
     <FlatList
@@ -111,7 +126,7 @@ export default function Viagens() {
           >
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Viagem de ${rota.cidadeOrigem} para ${rota.cidadeDestino}, ${formatarData(item.data)}, partida às ${item.horarioPartida}, ${livres} lugares livres, status ${item.status}. Ver detalhes.`}
+              accessibilityLabel={`Viagem de ${rota.cidadeOrigem} para ${rota.cidadeDestino}, ${formatarData(item.data)}, partida às ${formatarHorario(item.horarioPartida)}, ${livres} lugares livres, status ${item.status}. Ver detalhes.`}
               onPress={() =>
                 router.push({
                   pathname: '/viagem',
@@ -140,7 +155,8 @@ export default function Viagens() {
               <View style={estilos.colunaLista}>
                 <Text style={estilos.texto}>{formatarData(item.data)}</Text>
                 <Text style={estilos.detalhe}>
-                  {item.horarioPartida} – {item.horarioChegadaPrevisto}
+                  {formatarHorario(item.horarioPartida)} –{' '}
+                  {formatarHorario(item.horarioChegadaPrevisto)}
                 </Text>
               </View>
               <View style={estilos.colunaLista}>
@@ -163,6 +179,11 @@ export default function Viagens() {
                       params: { tipo: 'viagens', id: String(item.id) },
                     })
                   }
+                />
+                <Botao
+                  titulo="Excluir"
+                  secundario
+                  aoPressionar={() => confirmarExclusao(item.id)}
                 />
               </View>
             )}
